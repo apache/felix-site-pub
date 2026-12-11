@@ -603,14 +603,41 @@ The floor is 11 rather than 9 because 9 and 10 are non-LTS and long past end of 
 <div class="ulist">
 <ul>
 <li>
-<p><code>sun.misc.Unsafe</code> is still used in one place, to obtain a trusted <code>MethodHandles.Lookup</code> for taking over the JVM-wide <code>java.net.URL</code> stream handler factory.
-It is guarded and falls back to <code>AccessibleObject.setAccessible</code>, so it degrades to a warning on recent JDKs.</p>
+<p>In 8.0.0, <code>sun.misc.Unsafe</code> is still used to obtain a trusted <code>MethodHandles.Lookup</code> for taking over the JVM-wide <code>java.net.URL</code> stream handler factory, which produces a warning on recent JDKs.
+Framework 8.1.0 removes that, see <a href="#_framework_8_1_0">below</a>.</p>
 </li>
 <li>
 <p><code>FilterImpl.WrapperCapability</code>: <code>Filter.matches(Map)</code> no longer throws <code>UnsupportedOperationException</code> for a non-empty map.</p>
 </li>
 </ul>
 </div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_framework_8_1_0"><a class="anchor" href="#_framework_8_1_0"></a>Framework 8.1.0</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>Framework 8.1.0 (<a href="https://issues.apache.org/jira/browse/FELIX-6759">FELIX-6759</a>) no longer takes over the JVM URL stream and content handler factories by clearing private static fields of <code>java.net.URL</code>.
+It registers them through <a href="https://github.com/eclipse-osgi-technology/plurl">plurl</a>, which multiplexes the factories of several frameworks in one JVM and is what Equinox uses.
+Starting the framework therefore no longer triggers the <code>sun.misc.Unsafe</code> warning that recent JDKs print.
+The plurl sources are included in the framework bundle, in a private package, until plurl has a release of its own.</p>
+</div>
+<div class="paragraph">
+<p>One reflective call still needs <code>java.base/java.net</code> to be open to the framework.
+It is only reached when a bundle registers a <code>URLStreamHandlerService</code>.
+<code>org.apache.felix.main</code> declares the packages in its <code>Add-opens</code> manifest header, so <code>java -jar bin/felix.jar</code> and the distribution need no change.
+If you embed the framework and put it on the class path, the manifest header has no effect and you pass the flags yourself:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre>--add-opens java.base/java.net=ALL-UNNAMED
+--add-opens java.base/jdk.internal.loader=ALL-UNNAMED</pre>
+</div>
+</div>
+<div class="paragraph">
+<p>The second flag is only needed for framework extension bundles.
+Without them the framework falls back to the <code>sun.misc.Unsafe</code> based access, so the warning comes back for those cases, and it stops working once a JDK removes <code>Unsafe</code>.</p>
 </div>
 </div>
 </div>
